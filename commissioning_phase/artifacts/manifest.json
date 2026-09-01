@@ -1,0 +1,24 @@
+{
+  "created_utc": "2026-09-01T03:11:35.517643+00:00",
+  "gotpm": {
+    "filename": "gotpm",
+    "sha256": "9839ab7de3addbdaa9e5995202913b7920a46ae08698ce3afeb0ef33f363ad37",
+    "source_path": "gotpm"
+  },
+  "protocol_archive": {
+    "filename": "vordr-protocol.tar.gz",
+    "members": {
+      "common/__init__.py": "7cfb5685a4cd20d36fb283d870c08f4e4d85ac4634d39523c670d26514a0c5f0",
+      "common/ima_rtmr3.py": "e370a66e1f7ffe47a552d53efd8416915c000528b7ec757a41720561fcbb29ca",
+      "common/ima_stream.py": "f5b1ac84c58ef2eee46e9dfcb1eab6042c34d316c6e78bc580079f5e93b90bbe",
+      "common/protocol.py": "36cb0e42c30d8d45b01d452b38554b2d087ad29c0a52890a67d8a955116c0bbc",
+      "common/runtime_agent.py": "4adc5d94ada1314c6704fa66fae1dbc4427267900cc121ede1864b6223cb629f",
+      "common/vtpm_quote.py": "c108d1433047515d3b052bab91b43991bb4a18e3a56f625148edb17d1f39fe55",
+      "setup_cvm_protocol.sh": "6b4b214c8f288821f5253f84d2a767aa822f36df3fd0de5ddb54441d2c126b50",
+      "tdx-server/tdx_attestation_server.py": "70ed3e79cf896dee427b7cacc8da0598a5660e2672074b967de283a5b69fe2fc"
+    },
+    "sha256": "e183f5f3212bae7b47d217397de9e10f6704f190cb1026734d58b8030803d1bd"
+  },
+  "repository_commit": "anonymous-artifact-snapshot",
+  "schema_version": 1
+}

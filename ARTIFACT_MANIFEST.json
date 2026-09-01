@@ -1,0 +1,28 @@
+{
+  "artifact": "Vordr",
+  "assembled_utc": "2026-09-01",
+  "anonymized_for_review": true,
+  "protocol_version": "1.2",
+  "runtime_evidence_version": "ima-rtmr3-vtpm-v2",
+  "gotpm": {
+    "path": "commissioning_phase/artifacts/gotpm",
+    "sha256": "9839ab7de3addbdaa9e5995202913b7920a46ae08698ce3afeb0ef33f363ad37"
+  },
+  "required_runtime_data": {
+    "protocol_manifest": "commissioning_phase/artifacts/manifest.json",
+    "ima_reference_manifest": "commissioning_phase/reference_manifest.json",
+    "dcap_collateral": "research/tdx-dcap-attestation/collateral"
+  },
+  "excluded": [
+    "recorded experiment campaigns and results",
+    "CSV and JSONL measurement output",
+    "generated plots and logs",
+    "manuscript TeX source",
+    "auxiliary Markdown documents",
+    "private keys and deployment configuration",
+    "sealed WEN state",
+    "generated Gramine manifests and signatures",
+    "Python caches",
+    "VM disk images, snapshots and backups"
+  ]
+}
