@@ -53,6 +53,10 @@ FORBIDDEN_EXACT = (
     "research/incremental_attestation/cvm_attestation_agent.py",
 )
 
+# Folders whose recorded data is part of the artifact (co-location study,
+# Appendix I). They skip the data-type checks but keep the key and cache checks.
+DATA_EXEMPT_DIRS = frozenset({"co-location-tests"})
+
 VM_BACKUP_SUFFIXES = {
     ".img",
     ".qcow",
@@ -120,6 +124,12 @@ def main() -> int:
     for path in files:
         relative = path.relative_to(ROOT)
         lowered_parts = [part.lower() for part in relative.parts]
+        if relative.parts[0] in DATA_EXEMPT_DIRS:
+            if "__pycache__" in relative.parts or path.suffix == ".pyc":
+                errors.append(f"Python cache present: {relative}")
+            if path.name.endswith(".key"):
+                errors.append(f"private-key file present: {relative}")
+            continue
         if path.suffix.lower() == ".tex":
             errors.append(f"TeX source present: {relative}")
         if path.suffix.lower() == ".md" and relative != Path("README.md"):

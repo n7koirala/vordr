@@ -8,13 +8,18 @@ checks:
 - a nonce-bound Intel TDX DCAP quote
 - binary and ASCII IMA stream consistency
 - incremental IMA replay into RTMR3
-- a nonce-bound vTPM PCR-10 quote
+- a nonce-bound vTPM PCR 10 quote
 - vTPM attestation-key binding to RTMR3
 - checkpoint continuity at the WEN
 
-The packaged experiment path uses local DCAP verification. Compatibility code
-that shares the current parser and transport remains in the verifier source so
-the artifact matches the evaluated implementation. 
+Pinned MRTD and RTMR[0-2] values and the Google AK-certificate match are
+optional policy checks (Section 16).
+
+The packaged experiment path uses local DCAP verification. Pass
+`--method dcap` explicitly, because the agent's default is `ita` (Intel Trust
+Authority). The `ita` path remains in the source as compatibility code that
+shares the current parser and transport; the paper's experiments use only
+`dcap`.
 
 ## 1. Artifact map
 
@@ -27,12 +32,24 @@ the artifact matches the evaluated implementation.
 | `evaluation/llm_workload/` | Phi-3 and Llama 3.1 workload harness with incremental attestation |
 | `evaluation/nginx_workload/` | NGINX workload harness |
 | `evaluation/scalability/` | Direct DCAP, delegated WEN and audit-mode scalability harnesses |
-| `evaluation/security_events/` | Authorized and unauthorized runtime-event experiment |
+| `evaluation/security_events/` | Authorized and unauthorized runtime-event experiment, including generation of the inert canary binaries, libraries, packages and test kernel module (`cvm_security_events.py`) |
+| `co-location-tests/` | Sequential GCP quote-collection scripts and raw quotes for the co-location analysis |
 | `evaluation/results/` | Analysis and plotting code retained in its original layout |
 | `scripts/` | Artifact validation and offline tests |
 
+## 2. Paper results map
 
-## 2. Host roles
+| Paper result | Appendix | Section here |
+| --- | --- | --- |
+| Figures 3, 4 and 5 (incremental attestation) | | 8 |
+| Figure 11 (commissioning latency) | D | 9 |
+| Figures 6, 7, 12, 13, 14 and 15, Table 4 (LLM serving) | E | 10 |
+| Figures 8 and 16, Table 5 (NGINX) | F | 11 |
+| Figure 9, Table 6 (scalability and RA modes) | G | 12 |
+| Figure 17, Table 7 (security events and evidence mutations) | H | 13 |
+| Figure 18 and the host-reuse counts (co-location) | I | 14 |
+
+## 3. Host roles
 
 The complete deployment uses three roles.
 
@@ -41,13 +58,18 @@ The complete deployment uses three roles.
 3. The driver needs Python, GCP credentials and network access to the WEN and CVM.
 
 One machine can act as the WEN and driver. Hardware-backed end-to-end runs need
-an SGX host plus a live GCP TDX CVM. 
+an SGX host plus a live GCP TDX CVM.
 
-The evaluated environment used Python 3.12, Gramine 1.9 and an x86-64 Ubuntu
-host. Pin an immutable GCE image in the commissioning configuration before a
-new campaign. The harness records the selected image in its generated metadata.
+The evaluated environment used Python 3.12 and Gramine 1.9. The WEN host was an
+SGXv2 Intel Xeon Gold 5412U running Linux 6.8.0-124-generic. The CVMs ran in GCP
+`us-central1-a` on Ubuntu 24.04 LTS with the stock Linux 6.17.0-1021-gcp
+kernel: c3-standard-4 with a 50 GB SSD persistent boot disk for the
+commissioning and attestation benchmarks, and c3-standard-8 with a 200 GB boot
+disk for the workload benchmarks and security events. Pin an immutable GCE image in the
+commissioning configuration before a new campaign. The harness records the
+selected image in its generated metadata.
 
-## 3. Installation and control dependencies
+## 4. Installation and control dependencies
 
 Run every command in this README from the artifact root unless a command first
 changes directory.
@@ -80,7 +102,7 @@ The WEN build requires `gramine-manifest`, `gramine-sgx-sign`, an SGX signing
 key and access to `/dev/sgx_enclave`. The CVM setup script installs the exact
 base package set and `libtdx-attest`; it does not run a full system upgrade.
 
-## 4. Validate the submitted tree
+## 5. Validate the submitted tree
 
 Start with the fast structural and provenance checks:
 
@@ -98,10 +120,10 @@ python3 scripts/validate_artifact.py --checksums --gzip
 `SHA256SUMS` records every submitted file except itself. The gzip check reads
 the retained Vordr protocol archive.
 
-## 5. Pinned vTPM helper and CVM setup
+## 6. Pinned vTPM helper and standalone CVM setup
 
-The production commissioning result installs the supplied prebuilt `gotpm`
-binary and verifies its SHA-256 before and after installation.
+The commissioning workflow installs the supplied prebuilt `gotpm` binary and
+verifies its SHA-256 before and after installation.
 
 ```bash
 sha256sum commissioning_phase/artifacts/gotpm
@@ -112,6 +134,11 @@ Expected digest:
 ```text
 9839ab7de3addbdaa9e5995202913b7920a46ae08698ce3afeb0ef33f363ad37
 ```
+
+This section sets up a CVM by hand for the standalone experiments. In the
+commissioning workflow (Section 9), the WEN instead activates the IMA policy
+and provisions the agent, `gotpm` and per-CVM TLS credentials over its
+exclusive SSH channel, as described in the paper.
 
 On a fresh TDX CVM, place the artifact contents at
 `~/vordr-artifact`. The workload drivers retain this remote path
@@ -125,9 +152,10 @@ sudo -E research/sgx-tdx-attestation/setup_cvm_protocol.sh \
   --gotpm-sha256 9839ab7de3addbdaa9e5995202913b7920a46ae08698ce3afeb0ef33f363ad37
 ```
 
-The runtime experiments use the built-in IMA TCB policy. Configure the guest
-kernel command line with `ima=on ima_policy=tcb`, reboot and confirm that these
-interfaces exist:
+The runtime experiments use the built-in IMA TCB policy. Add `ima_policy=tcb`
+to the guest kernel command line, reboot and confirm that these interfaces
+exist. Commissioning (Section 9) instead loads the equivalent rule set through
+`/sys/kernel/security/ima/policy` without a reboot.
 
 ```bash
 sudo test -r /sys/kernel/security/ima/binary_runtime_measurements
@@ -136,8 +164,9 @@ sudo test -r /sys/class/misc/tdx_guest/dev/tdx_guest
 sudo tpm2_getcap properties-fixed >/dev/null
 ```
 
-Generate experiment TLS material on a trusted host. The generated private keys
-are intentionally absent from this artifact.
+For standalone runs, generate experiment TLS material on a trusted host. This
+is a testbed shortcut for runs outside the commissioning workflow. The
+generated private keys are intentionally absent from this artifact.
 
 ```bash
 research/sgx-tdx-attestation/certs/generate_certs.sh <TDX_IP_OR_HOSTNAME>
@@ -159,7 +188,7 @@ sudo -E python3 tdx_attestation_server.py \
 The banner must report wire version `1.2`, runtime evidence
 `ima-rtmr3-vtpm-v2` and the persistent IMA reader.
 
-## 6. Build and run the SGX WEN
+## 7. Build and run the SGX WEN
 
 On the WEN host:
 
@@ -193,11 +222,15 @@ Use `end-user/end_user_client.py --help` for the end-user request options.
 The controller returns the WEN decision and freshness metadata from its latest
 verified CVM evidence.
 
-## 7. Incremental-attestation experiment
+## 8. Incremental-attestation experiment
 
-This experiment compares three Vordr conditions. The non-optimized
-Python control (pull in paper) reopens and reparses the retained IMA prefix. Optimized Python (push in paper) uses persistent IMA descriptors. Optimized SGX or Vordr runs the same incremental
-verification inside Gramine and seals its checkpoint.
+This experiment compares the three conditions in Figures 3 to 5:
+
+| Make target | Paper name | Behaviour |
+| --- | --- | --- |
+| `bench-matrix-non-optimized` | Pull | Python verifier; the agent reopens the IMA pseudo-files each round and reads forward to the stored offset |
+| `bench-matrix-python` | Push | Python verifier; the agent keeps positioned IMA descriptors open |
+| `bench-matrix-sgx` | Vordr | Push extraction with verification inside Gramine SGX and a sealed checkpoint |
 
 Reboot the CVM before each condition. Start the agent with benchmark scheduling:
 
@@ -222,7 +255,7 @@ Follow the interactive CVM commands printed by the driver. The driver checks
 the required artifacts and reports whether each condition satisfies its
 acceptance criteria.
 
-## 8. Commissioning experiment
+## 9. Commissioning experiment
 
 Create local configuration and credentials. These files are excluded from the
 artifact because they contain deployment details or private keys.
@@ -268,10 +301,21 @@ python3 evaluation/commissioning_latency/run_bench.py \
 The TDX-Vordr endpoint is the first successful composed DCAP, binary and ASCII
 IMA, RTMR3 and vTPM verification. WEN cold boot is recorded separately.
 
-## 9. LLM workload
+## 10. LLM workload
 
-The current Vordr runner is named `run_vtpm_smoke.sh`. It is also the per-cell driver used by the accepted matrix. Start the
-TDX agent and vLLM server on the CVM, then invoke the runner from the WEN:
+Build the CPU-only vLLM image once, from the vLLM commit used in the paper,
+and share it across both models and all conditions:
+
+```bash
+git clone https://github.com/vllm-project/vllm.git
+cd vllm
+git checkout d622e27d2
+docker build -f docker/Dockerfile.cpu --target vllm-openai --tag vllm-cpu:local .
+```
+
+`run_vtpm_smoke.sh` is the per-cell Vordr driver used for the paper's matrix;
+the name is historical. Start the TDX agent and vLLM server on the CVM, then
+invoke the runner from the WEN:
 
 ```bash
 evaluation/llm_workload/vllm_server_launch.sh \
@@ -291,19 +335,20 @@ evaluation/llm_workload/run_vtpm_smoke.sh \
   --campaign-id <CAMPAIGN_ID> \
   --ssh-user <CVM_USER> \
   --ssh-key <SSH_PRIVATE_KEY> \
-  --ca-cert <CA_CERT> \
-  --client-cert <CLIENT_CERT> \
-  --client-key <CLIENT_KEY>
+  --ca-cert <CA_CERT>
 ```
 
+For Llama 3.1 8B AWQ, use its model key with `--rps 0.03 --duration-sec 900`.
 Use `run_ablation_matrix.sh`, `run_native_cell.sh` and `run_tdx_only_cell.sh`
 for the other conditions. Keep the model revision, offered rate, duration,
 attestation period and update schedule fixed across matched conditions.
 
-## 10. NGINX workload
+## 11. NGINX workload
 
 Prepare the server with `setup_image.sh` and the driver with
-`provision_driver.sh`. The Vordr matrix uses a persistent agent and WEN:
+`provision_driver.sh`. The TDX-Vordr matrix uses a persistent agent on the CVM
+and runs the verifier as a Python process on the driver VM, not inside Gramine
+SGX, as described in Appendix F:
 
 ```bash
 evaluation/nginx_workload/run_matrix_tdxvordr_persistent.sh --help
@@ -311,10 +356,13 @@ evaluation/nginx_workload/run_matrix_tdxvordr_persistent.sh --help
 
 The Native and TDX cells use `run_matrix.sh`. `nginx_server_launch.sh` starts
 the fixed NGINX configuration and `wrk2_wrapper.sh` records offered throughput,
-achieved throughput and tail latency. Keep the image, VM size, payload and run
+achieved throughput and tail latency. The paper's cells used a native
+c3-standard-8 driver in the same zone, four `wrk2` threads, 200 connections, a
+discarded 30-s warm-up, a 300-s recorded run, and offered rates of 80,000 req/s
+(1 KB) and 20,000 req/s (100 KB). Keep the image, VM size, payload and run
 duration fixed across conditions.
 
-## 11. Scalability and audit modes
+## 12. Scalability and audit modes
 
 Build the enclave-resident WEN server:
 
@@ -337,24 +385,25 @@ python3 evaluation/scalability/run_vordr_sweep.py \
   --tdx-port 8443 \
   --response-auth ed25519 \
   --require-signing-key-pin \
-  --expected-proof-key-sha256 <WEN_KEY_SHA256> \
+  --expected-signing-key-sha256 <WEN_KEY_SHA256> \
   --out-dir <RESULT_DIRECTORY>
 ```
 
 Use `run_direct_dcap_sweep.py` for the fresh-quote baseline. Use
 `--evidence-mode ima-audit` for Mode 2 and `--evidence-mode full-audit` for
-Mode 3. Generate the TLS certificates with `setup_tls_certs.sh`, set SANs for
-the actual WEN and TDX endpoints and pin the WEN response-signing key before a
-run. Use the parameters recorded in the accepted scalability results when
-reproducing the submitted measurements.
+Mode 3. Figure 9 sweeps direct DCAP, Mode 1 and Mode 2 only, because Mode 3
+adds a fixed-size quote to Mode 2. `summarize_audit_modes.py` produces the
+Mode 2 and Mode 3 response sizes in Table 6. Generate the TLS certificates with
+`setup_tls_certs.sh`, set SANs for the actual WEN and TDX endpoints and pin the
+WEN response-signing key before a run.
 
-## 12. Security-event experiment
+## 13. Security-event experiment
 
 The event harness creates its own authorization signing key. Generate a new
 key outside any published result directory:
 
 ```bash
-python3 evaluation/security_events/audit_security_events.py generate-keys \
+python3 evaluation/security_events/audit_security_events.py init-auth \
   --private-key <PRIVATE_KEY_PATH> \
   --public-key <PUBLIC_KEY_PATH> \
   --command-log <AUTHORIZATION_LOG_PATH>
@@ -367,33 +416,83 @@ PYTHONPATH="$VORDR_ROOT/evaluation/scalability:$VORDR_ROOT/evaluation/security_e
 python3 evaluation/security_events/test_security_events.py
 ```
 
-The hardware-backed `campaign` subcommand needs the GCP instance, remote
+The hardware-backed `run-campaign` subcommand needs the GCP instance, remote
 repository, WEN endpoint, TLS CA, pinned WEN proof key and newly generated
 authorization keys. Obtain its complete argument list with:
 
 ```bash
-python3 evaluation/security_events/audit_security_events.py campaign --help
+python3 evaluation/security_events/audit_security_events.py run-campaign --help
+```
+
+The campaign runs Mode 2. The auditor relies on the WEN's authenticated
+verdict for the TDX quote and RTMR3 replay, and applies the campaign's
+reference digests and signed path-and-digest authorization records to produce
+compliant or violation verdicts (Appendix H). The test CVM ran with
+module-signature enforcement and kernel lockdown disabled so that the unsigned
+canary module could load.
+
+The three Table 7 evidence mutations (old response under a fresh nonce,
+rewritten nonce and deletion of one entry from both IMA logs) are applied to a
+previously accepted response:
+
+```bash
+python3 evaluation/security_events/audit_security_events.py fault-test \
+  --response <ACCEPTED_RESPONSE_JSON> \
+  --out <RESULT_PATH>
 ```
 
 The campaign produces a public authorization key, signed command log and result
 summaries. These generated outputs are excluded from this code-only snapshot.
 Keep the private authorization key outside the repository.
 
-## 13. Results and analysis
+## 14. Co-location quote collection
+
+`co-location-tests/dm-colocation/colocation/scripts/tdx_cycle.sh` runs one
+create, quote and delete cycle of an on-demand c3-standard-4 TDX CVM. The
+paper's study ran it 23 times, one CVM at a time, in `us-central1-a`:
+
+```bash
+cd co-location-tests/dm-colocation/colocation/scripts
+PROJECT=<GCP_PROJECT> ZONE=us-central1-a MTYPE=c3-standard-4 ./tdx_cycle.sh
+python3 ppid_map.py runs ../data/tdx_cycles_10_28_raw.csv > ../data/ppid_map.csv
+```
+
+`ppid_map.py` reads the PPID and platform instance ID from the PCK leaf
+certificate in each quote; it does not verify quote signatures. The quotes
+from the second project, used for Figure 18 and the cross-project overlap, were
+collected with `co-location-tests/TEE_Colocation_Test/` (`create.sh`,
+`batch.sh` for all zones in `zones.txt`, and `setup.sh` with `reciever.py`
+to receive each quote and delete its CVM). Because each CVM is deleted before
+the next launch, the data shows host reuse across time and projects, not
+simultaneous co-residence.
+
+## 15. Results and analysis
 
 Recorded campaigns, measurement tables, traces and generated figures are not
-included. The experiment harnesses create fresh result directories. Analysis
+included, except the raw quotes and cycle logs of the co-location study
+(Section 14). The experiment harnesses create fresh result directories. Analysis
 and plotting scripts remain in the tree and can be applied after collecting the
 corresponding inputs. The omitted datasets are not required to execute Vordr or
 run the offline tests.
 
-## 14. Evaluation policy, secrets and anonymity
+## 16. Evaluation policy
 
-The Vordr verifier checks DCAP, IMA consistency, RTMR3 replay, the
-nonce-bound vTPM PCR-10 quote and checkpoint continuity. The default checks do not require
-the optional Google AK certificate match or a golden MRTD and RTMR0-2 policy.
-The current deployment also does not apply an IMA file allowlist. Operators can
-enable those policy checks without changing the evidence format.
+The Vordr verifier checks DCAP, IMA consistency, RTMR3 replay, the nonce-bound
+vTPM PCR 10 quote and checkpoint continuity. Two further policy checks are
+optional and off by default:
+
+- Golden MRTD and RTMR[0-2] values: `--golden-file <FILE> --require-golden`
+  on the verifier, controller and LLM drivers, or `VORDR_GOLDEN_FILE` and
+  `VORDR_REQUIRE_GOLDEN=1` for commissioning.
+- Google AK certificate: `--require-ak-cert`, or `VORDR_REQUIRE_AK_CERT=1` for
+  commissioning. The check confirms that the certificate's public key matches
+  the presented AK.
+
+The runtime WEN does not apply an IMA file allowlist. In the security-event
+experiment, the auditor applies the authorization policy (Section 13).
+`commissioning_phase/ima_verifier.py` and `reference_manifest.json` hold an
+earlier launch-time allowlist check that the current commissioning path does
+not call.
 
 The research verifier and scalability templates set `sgx.debug=true`, accept
 command-line arguments through Gramine's insecure switch and expose designated
@@ -412,7 +511,7 @@ documentation range `192.0.2.0/24`. Replace these placeholders with deployment
 values before a hardware-backed run. Workload defaults, protocol fields and
 third-party dependency pins remain unchanged.
 
-## 15. Reproducibility limits
+## 17. Reproducibility limits
 
 Cloud timing and workload measurements depend on GCP capacity, network path,
 CPU frequency, package mirrors and model availability. Preserve the image name,

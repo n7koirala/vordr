@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run one short Vordr LLM experiment against already-running CVM
-# services. Results are written below evaluation/results/llm/pets2027-vtpm/.
+# services. Results are written below evaluation/results/llm/vordr-vtpm/.
 
 set -euo pipefail
 
@@ -93,7 +93,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 VERIFIER_DIR="$REPO_ROOT/research/sgx-tdx-attestation/sgx-verifier"
 APP_DIR="$REPO_ROOT/research/sgx-tdx-attestation"
-RESULT_ROOT="${RESULT_ROOT:-$REPO_ROOT/evaluation/results/llm/pets2027-vtpm}"
+RESULT_ROOT="${RESULT_ROOT:-$REPO_ROOT/evaluation/results/llm/vordr-vtpm}"
 CAMPAIGN_ID="${CAMPAIGN_ID:-smoke-$(date -u +%Y%m%dT%H%M%SZ)}"
 RUN_ID="${RUN_ID:-${MODEL_KEY}-tdx-vordr-${MODE}-${INTERLEAVE}-T${EPOCH_SEC}-r1}"
 RUN_DIR="$RESULT_ROOT/$CAMPAIGN_ID/$MODEL_KEY/tdx-vordr/$MODE/T-${EPOCH_SEC}s/repeat-1"
@@ -160,7 +160,7 @@ COMMON_ARGS=(
     --run-id "$RUN_ID"
     --output-dir "$DRIVER_OUT"
     --checkpoint-file "$CHECKPOINT"
-    --checkpoint-namespace "pets2027-llm|$CAMPAIGN_ID|$RUN_ID"
+    --checkpoint-namespace "vordr-llm|$CAMPAIGN_ID|$RUN_ID"
     --start-signal "$START_SIGNAL"
     --ready-file "$READY"
     --baseline-before-measurement
@@ -233,16 +233,16 @@ echo "[smoke] baseline complete; measurement starts at $T0"
 
 SAMPLER_REMOTE=""
 if [[ -n "$SSH_USER" ]]; then
-    SAMPLER_REMOTE="/tmp/pets2027-${CAMPAIGN_ID}-${RUN_ID}-sampler.csv"
+    SAMPLER_REMOTE="/tmp/vordr-${CAMPAIGN_ID}-${RUN_ID}-sampler.csv"
     SAMPLER_DURATION=$(python3 -c "print(float('$DURATION_SEC') + 15.0)")
     scp "${SSH_OPTS[@]}" "$SCRIPT_DIR/vm_sampler.py" \
-        "${SSH_USER}@${VLLM_HOST}:/tmp/pets2027_vm_sampler.py"
+        "${SSH_USER}@${VLLM_HOST}:/tmp/vordr_vm_sampler.py"
     ssh "${SSH_OPTS[@]}" "${SSH_USER}@${VLLM_HOST}" \
-        "sudo -n setsid --fork python3 -u /tmp/pets2027_vm_sampler.py \
+        "sudo -n setsid --fork python3 -u /tmp/vordr_vm_sampler.py \
         --interval 5 --duration $SAMPLER_DURATION \
         --start-at-epoch $T0 --skip-ima-bytes \
         --out $SAMPLER_REMOTE </dev/null \
-        >/tmp/pets2027-sampler.log 2>&1"
+        >/tmp/vordr-sampler.log 2>&1"
 fi
 
 if [[ "$INTERLEAVE" == "with-updates" ]]; then
@@ -318,7 +318,7 @@ import json
 import sys
 
 value = {
-    "schema_version": "pets2027-llm-run-v1",
+    "schema_version": "vordr-llm-run-v1",
     "campaign_id": "$CAMPAIGN_ID",
     "run_id": "$RUN_ID",
     "condition": "tdx-vordr",

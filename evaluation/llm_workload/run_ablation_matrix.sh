@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PETS 2027 ablation driver — sweeps (log_size × interleave) for one condition.
+# Ablation driver — sweeps (log_size × interleave) for one condition.
 # Cell shapes are:
 #   native     : bench_serving only (no TDX, no attestation)
 #   tdx-only   : TDX VM, attestation server stopped for the run
@@ -75,7 +75,7 @@ esac
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-RESULT_ROOT="${RESULT_ROOT:-$REPO_ROOT/evaluation/results/llm/pets2027-vtpm}"
+RESULT_ROOT="${RESULT_ROOT:-$REPO_ROOT/evaluation/results/llm/vordr-vtpm}"
 CAMPAIGN_ID="${CAMPAIGN_ID:-ablation-${CONDITION}-$(date -u +%Y%m%dT%H%M%SZ)}"
 
 # Parse comma-separated lists into arrays

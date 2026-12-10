@@ -509,25 +509,20 @@ def semantic_verdict(
             "matching_events": matches,
             "authorization_match": auth_match,
         }
-    if scenario == "authorized-package":
-        verdict = "COMPLIANT" if auth_match else "VIOLATION"
-        reason = (
-            "measured package digest matches a signed authorization"
-            if auth_match
-            else "measured package has no matching signed authorization"
-        )
+    # Every scenario is judged by the same rule: a measured path and digest is
+    # compliant only if a valid signed authorization record matches it.
+    verdict = "COMPLIANT" if auth_match else "VIOLATION"
+    if auth_match:
+        reason = "measured path and digest match a signed authorization"
     elif scenario in (
         "shared-library-replacement",
         "binary-replacement",
     ):
-        verdict = "VIOLATION"
-        reason = "protected path changed from its reference-manifest digest"
+        reason = "protected path changed from its baseline digest without authorization"
     elif scenario == "kernel-module-insertion":
-        verdict = "VIOLATION"
         reason = "unapproved kernel module was measured without authorization"
     else:
-        verdict = "VIOLATION"
-        reason = "package executable was measured without authorization"
+        reason = "measured executable has no matching signed authorization"
     return {
         "verdict": verdict,
         "reason": reason,

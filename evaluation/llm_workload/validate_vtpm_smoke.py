@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate one PETS 2027 Vordr LLM smoke-test directory."""
+"""Validate one Vordr LLM smoke-test directory."""
 
 from __future__ import annotations
 
@@ -86,7 +86,7 @@ def main() -> int:
         )
 
     print("=" * 72)
-    print("PETS 2027 vTPM/RTMR3 LLM smoke validation")
+    print("Vordr vTPM/RTMR3 LLM smoke validation")
     print("=" * 72)
     print(f"run_dir:                 {root}")
     print(f"environment:             {environment}")

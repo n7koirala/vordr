@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run one tdx-only LLM cell for the PETS 2027 ablation.
+# Run one tdx-only LLM cell for the ablation.
 # TDX protection is on but there is NO Vordr attestation: the tdx_attestation_server
 # is stopped before the run and restarted after, so vLLM sees a pure TDX baseline.
 
@@ -79,7 +79,7 @@ SSH_OPTS=(
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-RESULT_ROOT="${RESULT_ROOT:-$REPO_ROOT/evaluation/results/llm/pets2027-vtpm}"
+RESULT_ROOT="${RESULT_ROOT:-$REPO_ROOT/evaluation/results/llm/vordr-vtpm}"
 CAMPAIGN_ID="${CAMPAIGN_ID:-ablation-$(date -u +%Y%m%dT%H%M%SZ)}"
 RUN_ID="${RUN_ID:-${MODEL_KEY}-tdx-only-${LOG_SIZE}-${INTERLEAVE}-T-inf-r${REPEAT}}"
 RUN_DIR="$RESULT_ROOT/$CAMPAIGN_ID/$MODEL_KEY/tdx-only/${LOG_SIZE}-${INTERLEAVE}/T-inf/repeat-${REPEAT}"
@@ -201,16 +201,16 @@ fi
 T0=$(python3 -c "import time; print(time.time() + 10.0)")
 echo "[tdx-only] measurement starts at $T0"
 
-SAMPLER_REMOTE="/tmp/pets2027-${CAMPAIGN_ID}-${RUN_ID}-sampler.csv"
+SAMPLER_REMOTE="/tmp/vordr-${CAMPAIGN_ID}-${RUN_ID}-sampler.csv"
 SAMPLER_DURATION=$(python3 -c "print(float('$DURATION_SEC') + 15.0)")
 scp "${SSH_OPTS[@]}" "$SCRIPT_DIR/vm_sampler.py" \
-    "${SSH_USER}@${VLLM_HOST}:/tmp/pets2027_vm_sampler.py"
+    "${SSH_USER}@${VLLM_HOST}:/tmp/vordr_vm_sampler.py"
 ssh "${SSH_OPTS[@]}" "${SSH_USER}@${VLLM_HOST}" \
-    "sudo -n setsid --fork python3 -u /tmp/pets2027_vm_sampler.py \
+    "sudo -n setsid --fork python3 -u /tmp/vordr_vm_sampler.py \
     --interval 5 --duration $SAMPLER_DURATION \
     --start-at-epoch $T0 --skip-ima-bytes \
     --out $SAMPLER_REMOTE </dev/null \
-    >/tmp/pets2027-sampler.log 2>&1"
+    >/tmp/vordr-sampler.log 2>&1"
 
 if [[ "$INTERLEAVE" == "with-updates" ]]; then
     echo "[tdx-only] scheduling update injector: fractions=$UPDATE_OFFSET_FRACTIONS events=$UPDATE_EVENTS"
@@ -269,7 +269,7 @@ END_EPOCH=$(date +%s)
 python3 - "$RUN_DIR/run.json" <<PY
 import json, sys
 value = {
-    "schema_version": "pets2027-llm-run-v1",
+    "schema_version": "vordr-llm-run-v1",
     "campaign_id": "$CAMPAIGN_ID",
     "run_id": "$RUN_ID",
     "condition": "tdx-only",

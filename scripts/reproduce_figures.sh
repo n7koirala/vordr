@@ -19,14 +19,14 @@ python3 "$ROOT/research/incremental_attestation/charts_vtpm/generate_vtpm_charts
   --output-dir "$INCREMENTAL/vordr_vtpm_figures"
 
 echo "[3/5] LLM"
-LLM="$ROOT/evaluation/results/llm/pets2027-vtpm/analysis"
-python3 "$LLM/pets2027_figures.py"
-python3 "$LLM/pets2027_ablation_figures.py"
+LLM="$ROOT/evaluation/results/llm/vordr-vtpm/analysis"
+python3 "$LLM/vordr_figures.py"
+python3 "$LLM/vordr_ablation_figures.py"
 python3 "$LLM/paper_figures/make_paper_figures.py"
 python3 "$LLM/paper_figures/main_paper_figures/make_main_paper_figures.py"
 
 echo "[4/5] NGINX"
-NGINX="$ROOT/evaluation/results/nginx/pets2027-vtpm/figures/scripts"
+NGINX="$ROOT/evaluation/results/nginx/vordr-vtpm/figures/scripts"
 python3 "$NGINX/make_cross_payload_fig1_throughput.py"
 python3 "$NGINX/make_cross_payload_fig2_latency_tail.py"
 python3 "$NGINX/make_fig1_throughput_by_condition.py"

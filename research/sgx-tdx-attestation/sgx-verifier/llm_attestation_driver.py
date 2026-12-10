@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Periodic Vordr verifier for PETS LLM experiments."""
+"""Periodic Vordr verifier for LLM experiments."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from common.protocol import DEFAULT_PORT, METHOD_DCAP, PROTOCOL_VERSION
 from sgx_tdx_verifier import SGXTDXVerifier
 
 
-SCHEMA_VERSION = "pets2027-llm-attestation-v1"
+SCHEMA_VERSION = "vordr-llm-attestation-v1"
 
 FIELDS = [
     "schema_version", "campaign_id", "run_id", "phase", "round_idx",
@@ -284,7 +284,7 @@ def main() -> int:
     output_dir = Path(args.output_dir)
     writer = ResultWriter(output_dir)
     namespace = args.checkpoint_namespace or (
-        f"pets2027-llm|{args.campaign_id}|{args.run_id}"
+        f"vordr-llm|{args.campaign_id}|{args.run_id}"
     )
     verifier = SGXTDXVerifier(
         tdx_host=args.tdx_host,

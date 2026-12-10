@@ -243,7 +243,7 @@ ssh_exec "/tmp/nginx_server_launch.sh --port $NGINX_PORT --config /tmp/nginx.con
 # ─── 2. Launch attestation server (tdx-vordr only) ─────────────────────
 # Vordr composed runtime evidence (TDX quote + vTPM PCR-10 + IMA-into-
 # RTMR3 anchor). This is the same server + flag set validated against the
-# LLM Phi-3/Llama ablation campaigns (see analysis/pets2027_report.tex §7).
+# LLM Phi-3/Llama ablation campaigns.
 # The banner must show: Vordr, ima-rtmr3-vtpm-v2, persistent-fd,
 # RTMR3 AK bound, RTMR3 startup anchored — if any are missing, exit 1.
 if [[ "$CONDITION" == "tdx-vordr" ]]; then

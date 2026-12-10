@@ -7,7 +7,7 @@ IMA-log growth bursts under the `with-updates` interleaving condition.
 
 Two scheduling modes:
 
-  Fractional (recommended for PETS 2027, see END_TO_END_RUNBOOK §13.4):
+  Fractional (recommended):
     Events fire at fixed fractions of the measurement window
     (defaults 20/50/80 %), so cell durations scale linearly and
     coverage of the window is symmetric.
