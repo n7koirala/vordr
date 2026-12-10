@@ -13,7 +13,7 @@ checks:
 - checkpoint continuity at the WEN
 
 Pinned MRTD and RTMR[0-2] values and the Google AK-certificate match are
-optional policy checks (Section 16).
+optional policy checks (Section 15).
 
 The packaged experiment path uses local DCAP verification. Pass
 `--method dcap` explicitly, because the agent's default is `ita` (Intel Trust
@@ -37,19 +37,7 @@ shares the current parser and transport; the paper's experiments use only
 | `evaluation/results/` | Analysis and plotting code retained in its original layout |
 | `scripts/` | Artifact validation and offline tests |
 
-## 2. Paper results map
-
-| Paper result | Appendix | Section here |
-| --- | --- | --- |
-| Figures 3, 4 and 5 (incremental attestation) | | 8 |
-| Figure 11 (commissioning latency) | D | 9 |
-| Figures 6, 7, 12, 13, 14 and 15, Table 4 (LLM serving) | E | 10 |
-| Figures 8 and 16, Table 5 (NGINX) | F | 11 |
-| Figure 9, Table 6 (scalability and RA modes) | G | 12 |
-| Figure 17, Table 7 (security events and evidence mutations) | H | 13 |
-| Figure 18 and the host-reuse counts (co-location) | I | 14 |
-
-## 3. Host roles
+## 2. Host roles
 
 The complete deployment uses three roles.
 
@@ -69,7 +57,7 @@ disk for the workload benchmarks and security events. Pin an immutable GCE image
 commissioning configuration before a new campaign. The harness records the
 selected image in its generated metadata.
 
-## 4. Installation and control dependencies
+## 3. Installation and control dependencies
 
 Run every command in this README from the artifact root unless a command first
 changes directory.
@@ -102,7 +90,7 @@ The WEN build requires `gramine-manifest`, `gramine-sgx-sign`, an SGX signing
 key and access to `/dev/sgx_enclave`. The CVM setup script installs the exact
 base package set and `libtdx-attest`; it does not run a full system upgrade.
 
-## 5. Validate the submitted tree
+## 4. Validate the submitted tree
 
 Start with the fast structural and provenance checks:
 
@@ -120,7 +108,7 @@ python3 scripts/validate_artifact.py --checksums --gzip
 `SHA256SUMS` records every submitted file except itself. The gzip check reads
 the retained Vordr protocol archive.
 
-## 6. Pinned vTPM helper and standalone CVM setup
+## 5. Pinned vTPM helper and standalone CVM setup
 
 The commissioning workflow installs the supplied prebuilt `gotpm` binary and
 verifies its SHA-256 before and after installation.
@@ -136,7 +124,7 @@ Expected digest:
 ```
 
 This section sets up a CVM by hand for the standalone experiments. In the
-commissioning workflow (Section 9), the WEN instead activates the IMA policy
+commissioning workflow (Section 8), the WEN instead activates the IMA policy
 and provisions the agent, `gotpm` and per-CVM TLS credentials over its
 exclusive SSH channel, as described in the paper.
 
@@ -154,7 +142,7 @@ sudo -E research/sgx-tdx-attestation/setup_cvm_protocol.sh \
 
 The runtime experiments use the built-in IMA TCB policy. Add `ima_policy=tcb`
 to the guest kernel command line, reboot and confirm that these interfaces
-exist. Commissioning (Section 9) instead loads the equivalent rule set through
+exist. Commissioning (Section 8) instead loads the equivalent rule set through
 `/sys/kernel/security/ima/policy` without a reboot.
 
 ```bash
@@ -188,7 +176,7 @@ sudo -E python3 tdx_attestation_server.py \
 The banner must report wire version `1.2`, runtime evidence
 `ima-rtmr3-vtpm-v2` and the persistent IMA reader.
 
-## 7. Build and run the SGX WEN
+## 6. Build and run the SGX WEN
 
 On the WEN host:
 
@@ -222,7 +210,7 @@ Use `end-user/end_user_client.py --help` for the end-user request options.
 The controller returns the WEN decision and freshness metadata from its latest
 verified CVM evidence.
 
-## 8. Incremental-attestation experiment
+## 7. Incremental-attestation experiment
 
 This experiment compares the three conditions in Figures 3 to 5:
 
@@ -255,7 +243,7 @@ Follow the interactive CVM commands printed by the driver. The driver checks
 the required artifacts and reports whether each condition satisfies its
 acceptance criteria.
 
-## 9. Commissioning experiment
+## 8. Commissioning experiment
 
 Create local configuration and credentials. These files are excluded from the
 artifact because they contain deployment details or private keys.
@@ -301,7 +289,7 @@ python3 evaluation/commissioning_latency/run_bench.py \
 The TDX-Vordr endpoint is the first successful composed DCAP, binary and ASCII
 IMA, RTMR3 and vTPM verification. WEN cold boot is recorded separately.
 
-## 10. LLM workload
+## 9. LLM workload
 
 Build the CPU-only vLLM image once, from the vLLM commit used in the paper,
 and share it across both models and all conditions:
@@ -343,7 +331,7 @@ Use `run_ablation_matrix.sh`, `run_native_cell.sh` and `run_tdx_only_cell.sh`
 for the other conditions. Keep the model revision, offered rate, duration,
 attestation period and update schedule fixed across matched conditions.
 
-## 11. NGINX workload
+## 10. NGINX workload
 
 Prepare the server with `setup_image.sh` and the driver with
 `provision_driver.sh`. The TDX-Vordr matrix uses a persistent agent on the CVM
@@ -362,7 +350,7 @@ discarded 30-s warm-up, a 300-s recorded run, and offered rates of 80,000 req/s
 (1 KB) and 20,000 req/s (100 KB). Keep the image, VM size, payload and run
 duration fixed across conditions.
 
-## 12. Scalability and audit modes
+## 11. Scalability and audit modes
 
 Build the enclave-resident WEN server:
 
@@ -397,7 +385,7 @@ Mode 2 and Mode 3 response sizes in Table 6. Generate the TLS certificates with
 `setup_tls_certs.sh`, set SANs for the actual WEN and TDX endpoints and pin the
 WEN response-signing key before a run.
 
-## 13. Security-event experiment
+## 12. Security-event experiment
 
 The event harness creates its own authorization signing key. Generate a new
 key outside any published result directory:
@@ -445,7 +433,7 @@ The campaign produces a public authorization key, signed command log and result
 summaries. These generated outputs are excluded from this code-only snapshot.
 Keep the private authorization key outside the repository.
 
-## 14. Co-location quote collection
+## 13. Co-location quote collection
 
 `co-location-tests/dm-colocation/colocation/scripts/tdx_cycle.sh` runs one
 create, quote and delete cycle of an on-demand c3-standard-4 TDX CVM. The
@@ -466,16 +454,16 @@ to receive each quote and delete its CVM). Because each CVM is deleted before
 the next launch, the data shows host reuse across time and projects, not
 simultaneous co-residence.
 
-## 15. Results and analysis
+## 14. Results and analysis
 
 Recorded campaigns, measurement tables, traces and generated figures are not
 included, except the raw quotes and cycle logs of the co-location study
-(Section 14). The experiment harnesses create fresh result directories. Analysis
+(Section 13). The experiment harnesses create fresh result directories. Analysis
 and plotting scripts remain in the tree and can be applied after collecting the
 corresponding inputs. The omitted datasets are not required to execute Vordr or
 run the offline tests.
 
-## 16. Evaluation policy
+## 15. Evaluation policy
 
 The Vordr verifier checks DCAP, IMA consistency, RTMR3 replay, the nonce-bound
 vTPM PCR 10 quote and checkpoint continuity. Two further policy checks are
@@ -489,7 +477,7 @@ optional and off by default:
   the presented AK.
 
 The runtime WEN does not apply an IMA file allowlist. In the security-event
-experiment, the auditor applies the authorization policy (Section 13).
+experiment, the auditor applies the authorization policy (Section 12).
 `commissioning_phase/ima_verifier.py` and `reference_manifest.json` hold an
 earlier launch-time allowlist check that the current commissioning path does
 not call.
@@ -511,7 +499,7 @@ documentation range `192.0.2.0/24`. Replace these placeholders with deployment
 values before a hardware-backed run. Workload defaults, protocol fields and
 third-party dependency pins remain unchanged.
 
-## 17. Reproducibility limits
+## 16. Reproducibility limits
 
 Cloud timing and workload measurements depend on GCP capacity, network path,
 CPU frequency, package mirrors and model availability. Preserve the image name,
